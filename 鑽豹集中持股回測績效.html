@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鑽豹集中持股回測績效</title>
+<meta name="claude:search" content="鑽豹核心三項集中持股 5 檔規則的回測績效頁，期間 2018 到 2026 年。以動畫折線圖比較 100 萬元投入後的累積資產，對照 0050 與台積電含息報酬，並附回檔深度與各年度報酬。深色看盤風格，可切換保守情境與對數座標。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* layout: one dark trading-desk world; header, controls row, four tiles, big race chart, drawdown, yearly bars, notes */
+:root{
+  color-scheme:dark;
+  --bg:#0a0d13; --surface:#12151c; --line:#232a38; --text:#e9edf5; --muted:#8e98ab;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05;
+  --display:"Chakra Petch","Noto Sans TC",system-ui,sans-serif;
+  --body:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:var(--body);font-size:15px;line-height:1.65;
+  background-image:radial-gradient(900px 420px at 12% -8%,rgba(51,140,237,.16),transparent 70%),radial-gradient(700px 380px at 95% 0%,rgba(0,168,136,.10),transparent 70%);background-repeat:no-repeat}
+main{max-width:1120px;margin:0 auto;padding:36px 20px 64px;display:flex;flex-direction:column;gap:22px}
+header{display:flex;flex-direction:column;gap:6px}
+.eyebrow{font-family:var(--display);letter-spacing:.14em;color:var(--muted);font-size:12px}
+h1{font-size:clamp(26px,4.2vw,40px);line-height:1.2;margin:0;font-weight:700;text-wrap:balance}
+h2{font-size:17px;margin:0;font-weight:700}
+.lede{color:var(--muted);max-width:62ch;margin:0}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.seg button{background:none;border:0;color:var(--muted);font:inherit;font-size:13px;padding:7px 13px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:#1d2535;color:var(--text)}
+.play{font:inherit;font-weight:700;font-size:14px;color:#06101f;background:linear-gradient(135deg,#6fb4ff,#338ced);border:0;border-radius:10px;padding:8px 18px;cursor:pointer;box-shadow:0 0 22px rgba(51,140,237,.45)}
+button:focus-visible{outline:2px solid #9cc9ff;outline-offset:2px}
+.ctl-label{font-size:12px;color:var(--muted);margin-right:6px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:2px;min-width:0;position:relative;overflow:hidden}
+.tile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c)}
+.tile.lead{box-shadow:0 0 0 1px rgba(51,140,237,.35),0 0 34px rgba(51,140,237,.16)}
+.tname{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:7px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none}
+.tval{font-family:var(--display);font-weight:700;font-size:clamp(22px,2.8vw,30px);font-variant-numeric:tabular-nums;line-height:1.25}
+.tval small{font-family:var(--body);font-size:13px;font-weight:500;color:var(--muted);margin-left:3px}
+.tsub{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tsub b{color:var(--text);font-weight:500}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 16px 10px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.phead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 16px}
+.psub{color:var(--muted);font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.cw{position:relative;width:100%}
+canvas{display:block;width:100%;touch-action:pan-y}
+#race{height:440px} #dd{height:190px} #yr{height:280px}
+.tip{position:absolute;pointer-events:none;background:#0c1018ee;border:1px solid #33405a;border-radius:10px;padding:8px 11px;font-size:12.5px;line-height:1.55;white-space:nowrap;display:none;z-index:3;font-variant-numeric:tabular-nums}
+.tip h4{margin:0 0 2px;font-size:12px;color:var(--muted);font-weight:500}
+.tip div{display:flex;align-items:center;gap:7px}
+.tip i{margin-left:auto;padding-left:14px;font-style:normal;color:var(--text)}
+details{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 16px}
+summary{cursor:pointer;font-weight:500}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums;margin-top:8px}
+th,td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:500}
+.notes{color:var(--muted);font-size:13.5px;max-width:78ch}
+.notes ul{margin:6px 0 0;padding-left:20px}
+.notes li{margin:3px 0}
+.notes strong{color:var(--text);font-weight:500}
+@media (max-width:760px){.tiles{grid-template-columns:repeat(2,1fr)} #race{height:360px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="eyebrow">BACKTEST 2018/01 – 2026/12 · 108 個月</div>
+  <h1>100 萬元，照鑽豹核心三項只買 5 檔，九年後變多少</h1>
+  <p class="lede">每月底換股一次，含股利與減資調整，已扣來回 0.585% 交易成本。對照同期間買進後抱著不動的 0050 與台積電。</p>
+</header>
+
+<div class="controls">
+  <button class="play" id="play" type="button">重新播放</button>
+  <span><span class="ctl-label">情境</span><span class="seg" id="scn">
+    <button type="button" data-v="c5" aria-pressed="true">回測原始</button>
+    <button type="button" data-v="c5d" aria-pressed="false">保守：延後一個月進出</button></span></span>
+  <span><span class="ctl-label">座標</span><span class="seg" id="scale">
+    <button type="button" data-v="log" aria-pressed="true">對數</button>
+    <button type="button" data-v="lin" aria-pressed="false">線性</button></span></span>
+</div>
+
+<section class="tiles" id="tiles" aria-live="off"></section>
+
+<section class="panel">
+  <div class="phead"><h2>累積資產</h2><span class="psub" id="clock"></span></div>
+  <div class="legend" id="legend"></div>
+  <div class="cw"><canvas id="race" role="img" aria-label="四條累積資產折線：集中 5 檔、規則 A 多檔、0050、台積電"></canvas><div class="tip" id="tip1"></div></div>
+</section>
+
+<section class="panel">
+  <div class="phead"><h2>從高點回落的幅度</h2><span class="psub">越深代表帳面虧損越大，右側數字是期間內最深的一次</span></div>
+  <div class="cw"><canvas id="dd" role="img" aria-label="四條回檔幅度折線"></canvas><div class="tip" id="tip2"></div></div>
+</section>
+
+<section class="panel">
+  <div class="phead"><h2>各年度報酬</h2><span class="psub">單位 %，每年四根依序為集中 5 檔、規則 A、0050、台積電</span></div>
+  <div class="cw"><canvas id="yr" role="img" aria-label="各年度報酬長條圖"></canvas><div class="tip" id="tip3"></div></div>
+</section>
+
+<details><summary>用表格看數字</summary><div class="tw" id="tbl"></div></details>
+
+<section class="notes">
+  <h2 style="color:var(--text)">看這張圖之前要知道的事</h2>
+  <ul>
+    <li><strong>原始回測偏樂觀。</strong>選股排序是比較 13 種方式之後挑出來的。切到「保守」情境，年化從約 52% 降到約 35%，最大回檔從約 -27% 擴大到約 -41%。</li>
+    <li><strong>很依賴少數大漲股。</strong>145 筆交易中，獲利最高的 5 筆占全部獲利的 45%。同一個候選池隨機挑 5 檔，年化中位數只有 23%。</li>
+    <li><strong>規則：</strong>月底時核心三項（營收連 3 月年增超過 10%、毛利率與營益率年增、近四季自由現金流為正）當月新成立才進場，排除營收年增超過 100% 或前 3 月已漲超過 50% 的股票，依合約負債與成交值排序取前 5 檔，營收條件失效或滿 6 個月出場。規則 A 是不限檔數、平均約 69 檔的版本。</li>
+    <li>0050 已還原 2025 年 6 月的 1 拆 4。指標門檻依書中文字估計。這是歷史回測，不代表未來績效，也不是投資建議。</li>
+  </ul>
+</section>
+</main>
+<script>
+const D={"months":[201801,201802,201803,201804,201805,201806,201807,201808,201809,201810,201811,201812,201901,201902,201903,201904,201905,201906,201907,201908,201909,201910,201911,201912,202001,202002,202003,202004,202005,202006,202007,202008,202009,202010,202011,202012,202101,202102,202103,202104,202105,202106,202107,202108,202109,202110,202111,202112,202201,202202,202203,202204,202205,202206,202207,202208,202209,202210,202211,202212,202301,202302,202303,202304,202305,202306,202307,202308,202309,202310,202311,202312,202401,202402,202403,202404,202405,202406,202407,202408,202409,202410,202411,202412,202501,202502,202503,202504,202505,202506,202507,202508,202509,202510,202511,202512,202601,202602,202603,202604,202605,202606,202607,202608,202609,202610,202611,202612],"start":201712,"c5":[0.05827,-0.0726,0.10701,0.00254,0.16732,-0.10381,-0.00016,-0.00312,-0.06483,-0.12125,0.08114,0.00399,0.0956,0.0424,0.03888,0.08873,0.05542,0.09757,0.06126,0.09275,-0.00932,0.02422,-0.03897,0.09255,-0.0825,0.00756,-0.17747,0.15785,-0.0299,0.11328,0.12375,0.10148,-0.00028,-0.00263,0.0844,0.13863,0.03282,0.07172,0.09571,0.27197,-0.00936,0.00313,0.08656,-0.0334,0.07781,0.15041,0.00453,0.04097,-0.09568,0.04764,0.07931,-0.05759,0.0188,-0.14147,0.01626,0.09984,-0.11452,-0.05583,0.34108,-0.04641,0.03078,0.11546,0.03674,-0.04625,0.13527,0.18286,-0.02241,-0.05883,-0.06231,-0.01446,0.1079,-0.02258,0.08404,0.1569,-0.02113,0.21519,0.02945,-0.02951,-0.03132,0.00563,-0.05528,0.0239,-0.01517,0.00117,-0.02867,0.02641,-0.13276,-0.03882,0.13625,0.19761,0.12368,0.11492,0.06162,0.01628,0.03236,-0.0083,0.03737,0.41442,0.07515,0.21661,0.27505,0.07654,-0.17678,0.11343,0.27581,-0.09773,-0.14114,0.03025],"c5d":[-0.06375,0.10359,0.02885,0.16615,-0.08374,-0.01935,-0.07329,-0.06717,-0.1889,0.05764,0.00145,0.09443,0.05286,0.04028,0.05734,0.03938,0.0964,0.10592,0.09158,-0.02392,0.00971,0.01816,0.01713,-0.11671,0.00522,-0.15057,0.17416,-0.03224,0.20758,0.16678,0.06979,-0.02516,0.00643,0.08323,0.01238,0.0098,0.07823,0.1079,0.2708,-0.00936,0.24415,0.09958,-0.06109,0.07664,0.15041,0.00453,0.03393,-0.10036,0.05475,0.0604,-0.0361,-0.00309,-0.16571,-0.06318,0.07063,-0.12419,-0.05454,0.33874,-0.05328,0.0261,0.09915,0.02209,-0.04742,0.1281,0.03242,0.00688,-0.06,-0.04132,-0.07894,0.09235,0.07012,0.0817,0.07495,-0.01156,0.07516,-0.01273,-0.03892,-0.03366,-0.0504,-0.04374,0.01719,-0.08273,0.00208,-0.02984,0.01316,-0.18036,-0.05517,0.13157,0.2172,0.11716,0.05729,0.06045,0.06669,0.03279,-0.00888,-0.02886,0.10377,0.07164,0.32377,0.27154,0.04501,-0.17428,0.09193,0.27464,-0.11676,-0.08728,0.02791,0.0],"a":[0.06859,-0.02144,0.07234,-0.0007,0.17534,-0.00579,-0.00892,-0.01392,-0.08221,-0.15329,0.0888,-0.02699,0.05156,0.04166,0.03642,0.04378,-0.01606,0.03496,0.08837,0.05043,-0.01522,0.02567,0.00533,0.05349,-0.08663,0.01652,-0.14953,0.21052,0.03517,0.08067,0.11054,0.01159,-0.04502,0.00754,0.0727,0.03219,-0.02076,0.131,0.11036,0.07023,-0.08757,0.11875,0.02041,-0.01594,-0.02791,0.01934,0.06004,0.05432,-0.10833,0.06146,0.03077,-0.08366,0.05412,-0.15193,0.05069,0.05617,-0.10992,-0.0453,0.17396,-0.05517,0.06983,0.11968,0.04536,-0.00207,0.04752,0.06475,-0.0142,-0.02965,-0.025,-0.05922,0.15117,-0.00629,0.01962,0.08669,0.03067,0.06539,0.03214,0.0579,-0.01064,0.04556,-0.023,-0.01152,0.00942,0.0169,-0.01864,0.03988,-0.13005,-0.0402,0.07849,0.03639,0.06292,0.13831,-0.03713,0.0502,-0.01037,0.04086,0.04905,0.10689,-0.02854,0.2751,0.23396,-0.00105,-0.1755,0.17077,0.05169,-0.077,-0.15894,-0.01597],"e50":[0.05701,-0.02717,0.00729,-0.03556,0.00937,0.00867,0.0591,0.01636,-0.00058,-0.10759,-0.01032,-0.01629,0.01529,0.04438,0.01932,0.04611,-0.05254,0.03123,0.03222,-0.01147,0.0336,0.06501,0.01554,0.05956,-0.04206,-0.01445,-0.141,0.12278,-0.01228,0.06454,0.163,-0.01927,0.01179,0.0,0.1,0.07899,0.07152,0.04056,0.01012,0.04341,-0.02489,0.01349,-0.01837,0.03161,-0.02351,-0.00912,0.0162,0.05435,-0.00581,-0.02155,-0.00289,-0.0677,0.00816,-0.10786,0.03513,-0.00339,-0.12032,-0.04253,0.17466,-0.05286,0.09767,0.00423,0.02357,-0.03454,0.07453,0.02338,0.01225,-0.02407,-0.02426,-0.01223,0.08419,0.03121,0.01501,0.06662,0.10188,0.00222,0.04897,0.12319,-0.02508,0.00276,0.01434,0.04267,-0.02372,0.04539,0.04257,-0.04372,-0.1026,-0.02402,0.06613,0.07616,0.07347,0.01843,0.10095,0.12024,-0.03707,0.05213,0.12233,0.11777,-0.10844,0.25086,0.16464,0.02277,-0.04011,0.03306,0.05459,-0.06336,-0.0767,-0.06295],"tsmc":[0.11111,-0.03529,0.0061,-0.08283,-0.01322,0.00174,0.13626,0.04065,0.02539,-0.10857,-0.03632,0.0,-0.01996,0.08145,0.0272,0.05499,-0.09073,0.04862,0.08577,-0.00193,0.05812,0.09743,0.02178,0.09318,-0.03323,-0.0125,-0.12449,0.11131,-0.04105,0.08049,0.35942,0.00235,0.02081,-0.00231,0.11227,0.10843,0.11509,0.02538,-0.02739,0.02215,-0.005,0.00079,-0.02521,0.05862,-0.05108,0.01724,0.01017,0.03663,0.03415,-0.05031,-0.00669,-0.09883,0.04089,-0.14538,0.06933,-0.00786,-0.15954,-0.07583,0.25641,-0.07943,0.16388,-0.02107,0.0487,-0.05816,0.11155,0.03709,-0.0191,-0.02832,-0.04205,0.01147,0.09074,0.0331,0.05902,0.09873,0.13426,0.01412,0.03924,0.18116,-0.03313,0.01071,0.0183,0.07628,-0.03301,0.08346,0.05581,-0.0837,-0.12091,-0.0022,0.06498,0.10084,0.09434,0.0,0.12951,0.14943,-0.04,0.07998,0.14516,0.12394,-0.11491,0.21307,0.10304,0.02609,0.00622,-0.00825,0.03422,-0.04435,-0.03797,-0.05829]};
+const N=D.months.length;
+const SER=[{k:'c5',n:'集中 5 檔',c:'--s1'},{k:'a',n:'規則 A 多檔',c:'--s2'},{k:'e50',n:'0050',c:'--s3'},{k:'tsmc',n:'台積電',c:'--s4'}];
+const css=getComputedStyle(document.documentElement);
+const V=n=>css.getPropertyValue(n).trim();
+SER.forEach(s=>s.col=V(s.c));
+const INK=V('--text'),MUTED=V('--muted'),GRID=V('--line'),SURF=V('--surface');
+const st={scn:'c5',scale:'log',prog:N,playing:false,hover:null,t0:0};
+const DUR=9000;
+const $=id=>document.getElementById(id);
+const key=s=>s.k==='c5'?st.scn:s.k;
+const EQ={},DDN={};
+for(const k of['c5','c5d','a','e50','tsmc']){let v=100,pk=100;const e=[100],d=[0];for(const r of D[k]){v*=1+r;pk=Math.max(pk,v);e.push(v);d.push(v/pk-1)}EQ[k]=e;DDN[k]=d}
+const cagr=k=>Math.pow(EQ[k][N]/100,12/N)-1, mdd=k=>Math.min(...DDN[k]);
+const years=[...new Set(D.months.map(m=>Math.floor(m/100)))];
+const YR={};for(const k in EQ){YR[k]=years.map(y=>{let p=1;D.months.forEach((m,i)=>{if(Math.floor(m/100)===y)p*=1+D[k][i]});return p-1})}
+const lab=i=>i===0?'起點（2017 年底）':Math.floor(D.months[i-1]/100)+' 年 '+(D.months[i-1]%100)+' 月';
+const fmtW=v=>v>=10000?(v/10000).toFixed(2)+' 億':Math.round(v).toLocaleString('en-US')+' 萬';
+const pct=(v,d=1)=>(v>0?'+':'')+(v*100).toFixed(d)+'%';
+const at=(arr,p)=>{const i=Math.min(Math.floor(p),N-1>=0?N:0),f=p-i;return i>=N?arr[N]:arr[i]+(arr[i+1]-arr[i])*f};
+
+/* tiles + legend */
+$('tiles').innerHTML=SER.map((s,i)=>`<div class="tile${i===0?' lead':''}" style="--c:var(${s.c})"><div class="tname"><span class="dot"></span>${s.n}</div><div class="tval" id="tv${i}"></div><div class="tsub" id="ts${i}"></div></div>`).join('');
+$('legend').innerHTML=SER.map(s=>`<span style="--c:var(${s.c})"><span class="dot"></span>${s.n}</span>`).join('');
+function tiles(){SER.forEach((s,i)=>{const k=key(s);$('tv'+i).innerHTML=fmtW(at(EQ[k],st.prog)).replace(/ (萬|億)/,'<small>$1</small>');$('ts'+i).innerHTML=`年化 <b>${pct(cagr(k))}</b>　最大回檔 <b>${pct(mdd(k))}</b>`});$('clock').textContent=lab(Math.floor(st.prog))}
+
+function setup(cv){const r=cv.getBoundingClientRect(),dpr=window.devicePixelRatio||1;cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,r.width,r.height);return[c,r.width,r.height]}
+const G={};
+function xAxis(c,g){c.font='12px '+V('--body');c.fillStyle=MUTED;c.textAlign='center';c.textBaseline='top';years.forEach((y,j)=>{const x=g.x(j*12+6);if(g.W/years.length>34||j%2===0)c.fillText(y,x,g.T+g.H+7);c.strokeStyle=GRID;c.lineWidth=1;c.beginPath();c.moveTo(g.x(j*12)+.5,g.T+g.H);c.lineTo(g.x(j*12)+.5,g.T+g.H+4);c.stroke()})}
+function cross(c,g,i){c.strokeStyle='#5b6880';c.lineWidth=1;c.setLineDash([3,3]);c.beginPath();c.moveTo(g.x(i),g.T);c.lineTo(g.x(i),g.T+g.H);c.stroke();c.setLineDash([])}
+
+function drawRace(now){
+  const [c,w,h]=setup($('race'));const narrow=w<620;
+  const g=G.race={L:54,R:narrow?92:134,T:14,B:30};g.W=w-g.L-g.R;g.H=h-g.T-g.B;g.x=i=>g.L+i/N*g.W;
+  let lo=Infinity,hi=0;SER.forEach(s=>{const e=EQ[key(s)];lo=Math.min(lo,...e);hi=Math.max(hi,...e)});
+  const log=st.scale==='log';let ticks;
+  if(log){lo*=.9;hi*=1.12;ticks=[50,100,200,500,1000,2000,5000,10000].filter(t=>t>=lo&&t<=hi);g.y=v=>g.T+g.H*(1-(Math.log(v)-Math.log(lo))/(Math.log(hi)-Math.log(lo)))}
+  else{lo=0;const step=hi>3000?1000:hi>1500?500:250;hi=Math.ceil(hi*1.05/step)*step;ticks=[];for(let t=0;t<=hi;t+=step)ticks.push(t);g.y=v=>g.T+g.H*(1-v/hi)}
+  /* ghost year */
+  const yi=Math.max(0,Math.min(N-1,Math.ceil(st.prog)-1));c.font='700 '+Math.min(150,g.W/3.4)+'px '+V('--display');c.fillStyle='rgba(255,255,255,.045)';c.textAlign='center';c.textBaseline='middle';c.fillText(Math.floor(D.months[yi]/100),g.L+g.W/2,g.T+g.H/2);
+  /* grid */
+  c.font='12px '+V('--body');c.textBaseline='middle';c.textAlign='right';
+  ticks.forEach(t=>{const y=Math.round(g.y(t))+.5;c.strokeStyle=t===100?'#3a4459':GRID;c.lineWidth=1;c.beginPath();c.moveTo(g.L,y);c.lineTo(g.L+g.W,y);c.stroke();c.fillStyle=MUTED;c.fillText(t.toLocaleString('en-US')+'萬',g.L-8,y)});
+  xAxis(c,g);
+  const p=st.prog,fi=Math.floor(p);const ends=[];
+  SER.forEach((s,si)=>{const e=EQ[key(s)];const pts=[];for(let i=0;i<=fi&&i<=N;i++)pts.push([g.x(i),g.y(e[i])]);
+    if(p<N&&p>fi){const v=log?Math.exp(Math.log(e[fi])+(Math.log(e[fi+1])-Math.log(e[fi]))*(p-fi)):e[fi]+(e[fi+1]-e[fi])*(p-fi);pts.push([g.x(p),g.y(v)])}
+    const last=pts[pts.length-1];
+    if(si===0&&pts.length>1){const gr=c.createLinearGradient(0,g.T,0,g.T+g.H);gr.addColorStop(0,'rgba(51,140,237,.30)');gr.addColorStop(1,'rgba(51,140,237,0)');c.beginPath();pts.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.lineTo(last[0],g.T+g.H);c.lineTo(pts[0][0],g.T+g.H);c.closePath();c.fillStyle=gr;c.fill()}
+    c.save();c.shadowColor=s.col;c.shadowBlur=si===0?16:8;c.strokeStyle=s.col;c.lineWidth=si===0?2.6:2;c.lineJoin='round';c.lineCap='round';c.beginPath();pts.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.stroke();c.restore();
+    ends.push({s,x:last[0],y:last[1],v:at(e,p),si})});
+  /* endpoints + labels */
+  ends.forEach(o=>{if(st.playing&&o.si===0){const ph=(now%1100)/1100;c.beginPath();c.arc(o.x,o.y,5+ph*14,0,7);c.strokeStyle='rgba(51,140,237,'+(.6*(1-ph))+')';c.lineWidth=2;c.stroke()}
+    c.beginPath();c.arc(o.x,o.y,6,0,7);c.fillStyle=SURF;c.fill();c.beginPath();c.arc(o.x,o.y,4,0,7);c.fillStyle=o.s.col;c.fill()});
+  const ls=ends.slice().sort((a,b)=>a.y-b.y);ls.forEach(o=>o.ly=o.y);const gap=narrow?17:19;
+  for(let i=1;i<ls.length;i++)if(ls[i].ly-ls[i-1].ly<gap)ls[i].ly=ls[i-1].ly+gap;
+  const over=ls[ls.length-1].ly-(g.T+g.H);if(over>0)ls.forEach(o=>o.ly-=over);
+  for(let i=ls.length-2;i>=0;i--)if(ls[i+1].ly-ls[i].ly<gap)ls[i].ly=ls[i+1].ly-gap;
+  c.textAlign='left';c.textBaseline='middle';
+  ls.forEach(o=>{const lx=Math.min(o.x+12,g.L+g.W+12);c.fillStyle=o.s.col;c.fillRect(lx,o.ly-4,3,8);c.font=(o.si===0?'700 ':'500 ')+(narrow?'11.5px ':'12.5px ')+V('--body');c.fillStyle=INK;c.fillText(narrow?fmtW(o.v):o.s.n+' '+fmtW(o.v),lx+8,o.ly)});
+  if(st.hover!=null){const i=st.hover;cross(c,g,i);SER.forEach(s=>{const e=EQ[key(s)];c.beginPath();c.arc(g.x(i),g.y(e[i]),6,0,7);c.fillStyle=SURF;c.fill();c.beginPath();c.arc(g.x(i),g.y(e[i]),4,0,7);c.fillStyle=s.col;c.fill()})}
+}
+function drawDD(){
+  const [c,w,h]=setup($('dd'));const r=G.race;const g=G.dd={L:54,R:r?r.R:134,T:10,B:28};g.W=w-g.L-g.R;g.H=h-g.T-g.B;g.x=i=>g.L+i/N*g.W;
+  let lo=0;SER.forEach(s=>lo=Math.min(lo,...DDN[key(s)]));lo=Math.floor(lo*10)/10;g.y=v=>g.T+g.H*(v/lo);
+  c.font='12px '+V('--body');c.textBaseline='middle';c.textAlign='right';
+  for(let t=0;t>=lo-1e-9;t-=.1){const y=Math.round(g.y(t))+.5;c.strokeStyle=t===0?'#3a4459':GRID;c.beginPath();c.moveTo(g.L,y);c.lineTo(g.L+g.W,y);c.stroke();c.fillStyle=MUTED;c.fillText(Math.round(t*100)+'%',g.L-8,y)}
+  xAxis(c,g);const fi=Math.min(N,Math.floor(st.prog));
+  SER.slice().reverse().forEach(s=>{const d=DDN[key(s)];c.strokeStyle=s.col;c.lineWidth=s.k==='c5'?2.4:1.8;c.lineJoin='round';c.beginPath();for(let i=0;i<=fi;i++)i?c.lineTo(g.x(i),g.y(d[i])):c.moveTo(g.x(i),g.y(d[i]));c.stroke()});
+  if(fi>=N){c.textAlign='left';const ls=SER.map(s=>({s,v:mdd(key(s))})).sort((a,b)=>b.v-a.v);ls.forEach((o,i)=>{const y=g.T+12+i*18,lx=g.L+g.W+12;c.fillStyle=o.s.col;c.fillRect(lx,y-4,3,8);c.fillStyle=INK;c.font='500 12px '+V('--body');c.fillText((w<620?'':o.s.n.replace(' 多檔','')+' ')+pct(o.v,0),lx+8,y)})}
+  if(st.hover!=null){cross(c,g,st.hover);SER.forEach(s=>{const d=DDN[key(s)];c.beginPath();c.arc(g.x(st.hover),g.y(d[st.hover]),3.5,0,7);c.fillStyle=s.col;c.fill()})}
+}
+let BARS=[];
+function drawYr(){
+  const [c,w,h]=setup($('yr'));const g={L:54,R:14,T:22,B:28};g.W=w-g.L-g.R;g.H=h-g.T-g.B;
+  let lo=0,hi=0;SER.forEach(s=>YR[key(s)].forEach(v=>{lo=Math.min(lo,v);hi=Math.max(hi,v)}));hi=Math.ceil(hi*4)/4;lo=Math.floor(lo*4)/4;
+  const y=v=>g.T+g.H*(hi-v)/(hi-lo);c.font='12px '+V('--body');c.textBaseline='middle';c.textAlign='right';
+  for(let t=lo;t<=hi+1e-9;t+=.25){const yy=Math.round(y(t))+.5;c.strokeStyle=Math.abs(t)<1e-9?'#55617a':GRID;c.beginPath();c.moveTo(g.L,yy);c.lineTo(g.L+g.W,yy);c.stroke();c.fillStyle=MUTED;c.fillText(Math.round(t*100)+'%',g.L-8,yy)}
+  const gw=g.W/years.length,bw=Math.max(4,Math.min(22,(gw-14)/4-2));BARS=[];
+  years.forEach((yr,j)=>{const x0=g.L+j*gw+(gw-(bw*4+6))/2;SER.forEach((s,si)=>{const v=YR[key(s)][j],x=x0+si*(bw+2),y0=y(0),y1=y(v),top=Math.min(y0,y1),ht=Math.max(1.5,Math.abs(y1-y0)),rr=Math.min(4,bw/2,ht);
+      c.fillStyle=s.col;c.beginPath();if(v>=0)c.roundRect(x,top,bw,ht,[rr,rr,0,0]);else c.roundRect(x,top,bw,ht,[0,0,rr,rr]);c.fill();BARS.push({x,top,bw,ht,s,v,yr});
+      if(si===0&&gw>58){c.fillStyle=INK;c.font='500 11.5px '+V('--body');c.textAlign='center';c.textBaseline=v>=0?'bottom':'top';c.fillText(pct(v,0),x+bw/2,v>=0?top-3:top+ht+3)}});
+    c.fillStyle=MUTED;c.font='12px '+V('--body');c.textAlign='center';c.textBaseline='top';c.fillText(yr,g.L+j*gw+gw/2,g.T+g.H+8)});
+}
+function table(){
+  let h='<table><thead><tr><th>年度報酬</th>'+SER.map(s=>'<th>'+s.n+'</th>').join('')+'</tr></thead><tbody>';
+  years.forEach((y,j)=>h+='<tr><td>'+y+'</td>'+SER.map(s=>'<td>'+pct(YR[key(s)][j])+'</td>').join('')+'</tr>');
+  h+='<tr><td>年化報酬</td>'+SER.map(s=>'<td>'+pct(cagr(key(s)))+'</td>').join('')+'</tr><tr><td>最大回檔</td>'+SER.map(s=>'<td>'+pct(mdd(key(s)))+'</td>').join('')+'</tr><tr><td>100 萬期末</td>'+SER.map(s=>'<td>'+fmtW(EQ[key(s)][N])+'</td>').join('')+'</tr></tbody></table>';
+  $('tbl').innerHTML=h}
+function all(now){drawRace(now||0);drawDD();tiles()}
+function frame(now){if(!st.playing)return;if(!st.t0)st.t0=now;const u=Math.min(1,(now-st.t0)/DUR);st.prog=u*N;if(u>=1){st.playing=false;st.prog=N;$('play').textContent='重新播放'}all(now);if(st.playing)requestAnimationFrame(frame)}
+function play(){st.playing=true;st.t0=0;st.prog=0;st.hover=null;hide();$('play').textContent='播放中';requestAnimationFrame(frame)}
+function hide(){['tip1','tip2','tip3'].forEach(i=>$(i).style.display='none')}
+function place(tip,cw,px,py){tip.style.display='block';const tw=tip.offsetWidth,th=tip.offsetHeight,W=cw.clientWidth;let x=px+14;if(x+tw>W-4)x=px-tw-14;if(x<4)x=4;tip.style.left=x+'px';tip.style.top=Math.max(4,Math.min(cw.clientHeight-th-4,py-th/2))+'px'}
+function lineHover(cv,gk,tipId,fmt){const cw=cv.parentElement;
+  const mv=e=>{const g=G[gk];if(!g)return;const r=cv.getBoundingClientRect(),px=e.clientX-r.left;let i=Math.round((px-g.L)/g.W*N);i=Math.max(0,Math.min(Math.floor(st.prog),i));st.hover=i;
+    const t=$(tipId);t.innerHTML='<h4>'+lab(i)+'</h4>'+SER.map(s=>`<div><span class="dot" style="--c:var(${s.c})"></span>${s.n}<i>${fmt(key(s),i)}</i></div>`).join('');place(t,cw,g.x(i),e.clientY-r.top);if(!st.playing){drawRace(0);drawDD()}};
+  cv.addEventListener('pointermove',mv);cv.addEventListener('pointerdown',mv);cv.addEventListener('pointerleave',()=>{st.hover=null;hide();if(!st.playing){drawRace(0);drawDD()}})}
+lineHover($('race'),'race','tip1',(k,i)=>fmtW(EQ[k][i]));
+lineHover($('dd'),'dd','tip2',(k,i)=>pct(DDN[k][i]));
+$('yr').addEventListener('pointermove',e=>{const r=$('yr').getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;const b=BARS.find(b=>px>=b.x-1&&px<=b.x+b.bw+1);const t=$('tip3');if(!b){t.style.display='none';return}
+  t.innerHTML='<h4>'+b.yr+' 年</h4>'+SER.map(s=>`<div><span class="dot" style="--c:var(${s.c})"></span>${s.n}<i>${pct(YR[key(s)][years.indexOf(b.yr)])}</i></div>`).join('');place(t,$('yr').parentElement,px,py)});
+$('yr').addEventListener('pointerleave',()=>$('tip3').style.display='none');
+function seg(id,prop,after){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st[prop]=b.dataset.v;[...$(id).children].forEach(x=>x.setAttribute('aria-pressed',x===b));after()})}
+seg('scn','scn',()=>{all();drawYr();table()});seg('scale','scale',()=>all());
+$('play').addEventListener('click',play);
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{all();drawYr()},80)});
+all();drawYr();table();
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{all();drawYr();if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!location.search.includes('static'))play()});
+
+</script>
+</body>
+</html>
